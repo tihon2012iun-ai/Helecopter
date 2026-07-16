@@ -28,6 +28,9 @@ heart_img = pygame.transform.scale(pygame.image.load("Картинки/Серд�
 # Музыка
 coin_collect_sound = pygame.mixer.Sound("Музыка/Звук.монет.wav")
 music_menu = pygame.mixer.Sound("Музыка/Музыка.меню.wav")
+explosion_sound = pygame.mixer.Sound("Музыка/Взрыв.wav")
+click = pygame.mixer.Sound("Музыка/Клик.wav")
+music_game = pygame.mixer.Sound("Музыка/Mузыка_игры.mp3")
 
 # Шрифт
 font = pygame.font.SysFont("Courier New", 30)
@@ -47,8 +50,12 @@ back_pos = (WIDTH // 2, HEIGHT - 150)
 
 # Состояния игры
 screen_state = "menu"
-score = 0
 coins_collected = 0  
+try:
+    with open("record.txt", "r") as file:
+        best_score = int(file.read())
+except:
+    best_score = 0
 helicopter_x = 100
 helicopter_y = HEIGHT // 2
 helicopter_speed = 6
@@ -61,7 +68,7 @@ bird_speed = 6
 coins = []
 coin_speed = 4
 
-# ХП
+# Хп
 hp = 3
 
 # Взрыв
@@ -107,10 +114,9 @@ def draw_background():
     screen.blit(cloud_image, (cloud_x2, cloud_y))
 
 # Сброс игры
-def reset_game():
-    global score, helicopter_y, birds, coins, exploding, hp, coins_collected
+def reset_game(): 
+    global helicopter_y, birds, coins, exploding, hp, coins_collected
     hp = 3
-    score = 0
     coins_collected = 0
     helicopter_y = HEIGHT // 2
     birds = []
@@ -132,21 +138,33 @@ while running:
         elif event.type == pygame.MOUSEBUTTONDOWN:
             if screen_state == "menu":
                 if play_rect.collidepoint(mouse_pos):
+                    click.play()
                     screen_state = "game"
                     music_menu.stop()
+                    music_game.play(-1)
                 elif settings_rect.collidepoint(mouse_pos):
+                    click.play()
                     screen_state = "settings"
                 elif exit_rect.collidepoint(mouse_pos):
+                    click.play()
+                    pygame.time.delay(120)
                     pygame.quit()
-                    sys.exit()
+                    sys.exit()  
             elif screen_state == "settings":
                 if back_button_rect.collidepoint(mouse_pos):
+                    click.play()
                     screen_state = "menu"
             elif screen_state == "game":
                 if back_button_rect.collidepoint(mouse_pos):
+                    click.play()
+                    if coins_collected > best_score:
+                        best_score = coins_collected
+                        with open("record.txt", "w") as file:
+                            file.write(str(best_score))
                     reset_game()
                     screen_state = "menu"
                     music_menu.play(-1)
+                    music_game.stop()
 
     # Управление вертолётом
     if screen_state == "game" and not exploding:
@@ -160,19 +178,21 @@ while running:
     draw_background()
     update_clouds()
 
-    # МЕНЮ
+    # Меню
     if screen_state == "menu":
+        record_text = font.render(f"Рекорд: {best_score}", True, (0, 0, 0))
+        screen.blit(record_text, (20, 20))
         play_rect = draw_button(play_pos, "Играть")
         settings_rect = draw_button(settings_pos, "Настройки")
         exit_rect = draw_button(exit_pos, "Выход")
 
-    # ЭКРАН НАСТРОЕК
+    # Экран настроек
     elif screen_state == "settings":
         text = font.render("В разработке...", True, (0, 0, 0))
         screen.blit(text, (WIDTH // 2 - text.get_width() // 2, HEIGHT // 3))
         back_button_rect = draw_button(back_pos, "Назад")
 
-    # ИГРА
+    # Игра
     elif screen_state == "game":
         # Кнопка назад
         back_button_rect = draw_button(back_pos, "Назад")
@@ -194,9 +214,10 @@ while running:
             if heli_rect.colliderect(bird_rect):
                 birds.remove(bird) 
                 hp -= 1  
-                if hp <= 0: 
+                if hp <= 0:
                     exploding = True
                     explosion_timer = pygame.time.get_ticks()
+                    explosion_sound.play()
             if bird[0] < -100: 
                 birds.remove(bird)
 
@@ -216,13 +237,21 @@ while running:
         if exploding:
             screen.blit(explosion_img, (helicopter_x, helicopter_y))
             if pygame.time.get_ticks() - explosion_timer > 1000:
+
+                if coins_collected > best_score:
+                    best_score = coins_collected
+                    with open("record.txt", "w") as file:
+                        file.write(str(best_score))
+
+                explosion_sound.stop()
+                music_game.stop()
                 reset_game()
                 screen_state = "menu"
                 music_menu.play(-1)
         else:
             screen.blit(helicopter_img, (helicopter_x, helicopter_y))
 
-        # ХП
+        # Хп
         for i in range(hp):
             screen.blit(heart_img, (10 + i * 50, 10))
 
