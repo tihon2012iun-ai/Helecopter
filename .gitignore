@@ -1,5 +1,9 @@
 /.venv
 /.vscode
-/build
+/.build
 /dist
 /main.spec
+/__pycache__/
+/build/
+/config.json
+/record.txt
